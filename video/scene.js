@@ -5,8 +5,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
-  canvasTex, roundRect, rng, azulejoTextures, cabinetTexture, stoneTexture, postItTexture, calendarTexture,
-  receiptTextures, orangeTextures,
+  canvasTex, makeCanvas, toTexture, roundRect, rng, azulejoTextures, cabinetTexture, stoneTexture, postItTexture,
+  calendarTexture, receiptTextures, orangeTextures,
 } from './textures.js';
 
 const W = 1920, H = 1080;
@@ -371,21 +371,111 @@ scene.add(phone);
 
 // Ecrãs reais da app (capturas Roborazzi), com cantos arredondados.
 const SCREENS = ['1_inicio_vazio', '1_inicio', '2_estatisticas_mes', '3_registos', '4_receitas'];
-const screenTex = {};
+const screenTex = {}, screenImg = {};
 async function loadScreens() {
   for (const name of SCREENS) {
     const img = await loadImage(`${ROOT}docs/screenshots/${name}.png`);
+    screenImg[name] = img;
     screenTex[name] = canvasTex(img.width, img.height, (g, w, h) => {
       roundRect(g, 0, 0, w, h, 64); g.clip(); g.drawImage(img, 0, 0, w, h);
     });
   }
 }
-// [tempo de início, ecrã]
-const screenTimeline = [[0, '1_inicio_vazio'], [16.7, '1_inicio'], [19.7, '2_estatisticas_mes'], [23.1, '3_registos'], [26.3, '4_receitas']];
+// [tempo de início, ecrã]. 'live' é o ecrã desenhado em código (ver drawLive): a lista do recibo
+// enche-se produto a produto enquanto os cartões chegam; depois passa para o Início cheio.
+const screenTimeline = [[0, '1_inicio_vazio'], [14.0, 'live'], [17.7, '1_inicio'], [19.7, '2_estatisticas_mes'],
+  [23.1, '3_registos'], [26.3, '4_receitas']];
 
 // ---------- Cartões de produtos que voam do robô para o telemóvel ----------
 const cardItems = [['Leite meio gordo', '0,89 €'], ['Iogurte natural ×2', '2,98 €'], ['Bananas 0,85 kg', '1,01 €'],
   ['Pão de forma', '1,49 €'], ['Ovos classe M', '2,29 €'], ['Atum em lata', '3,87 €']];
+// Cada cartão parte 300 ms depois do anterior e voa 1,5 s. "Chega" ao telemóvel a 85 % do voo:
+// já está em cima do ecrã e começa a desvanecer, por isso é aí que a linha aparece na app.
+const CARD_START = 14.0, CARD_GAP = 0.3, CARD_FLY = 1.5, ARRIVE = 0.85;
+const arriveAt = (k) => CARD_START + k * CARD_GAP + CARD_FLY * ARRIVE;
+const euros = (v) => `${v.toFixed(2).replace('.', ',')} €`;
+const priceOf = (price) => parseFloat(price.replace(',', '.'));
+
+// ---------- Ecrã "ao vivo" do telemóvel ----------
+// Canvas do tamanho das capturas (786 × 1704 px). Em cima copia a captura do Início vazio
+// (logótipo + botão "Importar recibo"); por baixo desenha, com as cores da app, um cartão
+// onde cada produto entra numa linha nova no instante em que o seu cartão chega.
+const LIVE = { w: 786, h: 1704, top: 410, x: 40, y: 424, w2: 706, head: 132, row: 92, foot: 96, left: 72, right: 714 };
+const SCREEN_H = 0.1545; // altura do ecrã em metros (igual a screenGeo)
+const liveCanvas = makeCanvas(LIVE.w, LIVE.h);
+const live = liveCanvas.getContext('2d');
+screenTex.live = toTexture(liveCanvas);
+/** Altura (no telemóvel, em metros) do centro da linha k: é para lá que voa o cartão k. */
+const rowLocalY = (k) => SCREEN_H / 2 - ((LIVE.y + LIVE.head + (k + 0.5) * LIVE.row) / LIVE.h) * SCREEN_H;
+
+function drawLive(t) {
+  const g = live, L = LIVE;
+  // Progresso de cada linha (0 = ainda não chegou, 1 = já está no sítio): entrada ease-out de 350 ms.
+  const rk = cardItems.map((_, k) => easeOut(prog(t, arriveAt(k), arriveAt(k) + 0.35)));
+  const arrived = cardItems.filter((_, k) => t >= arriveAt(k)).length;
+  const rows = rk.reduce((a, b) => a + b, 0);       // nº de linhas "em altura" (cresce suavemente)
+  const total = cardItems.reduce((s, [, p], k) => s + priceOf(p) * rk[k], 0);
+
+  g.save();
+  g.clearRect(0, 0, L.w, L.h);
+  roundRect(g, 0, 0, L.w, L.h, 64); g.clip();        // cantos do ecrã, como nas capturas
+  g.fillStyle = '#E8F7EF'; g.fillRect(0, 0, L.w, L.h);
+  g.drawImage(screenImg['1_inicio_vazio'], 0, 0, L.w, L.top, 0, 0, L.w, L.top);
+
+  // Cartão branco que cresce com as linhas.
+  const cardH = L.head + rows * L.row + L.foot;
+  roundRect(g, L.x + 1, L.y + 1, L.w2 - 2, cardH, 36);
+  g.fillStyle = '#ffffff'; g.fill();
+  g.lineWidth = 2; g.strokeStyle = '#CFE0D8'; g.stroke();
+
+  // Cabeçalho: título, contador e barra de progresso.
+  g.textBaseline = 'middle';
+  g.textAlign = 'left'; g.fillStyle = '#12304A'; g.font = '600 32px Inter';
+  g.fillText(arrived === cardItems.length ? 'Recibo importado' : 'A importar recibo…', L.left, L.y + 56);
+  g.textAlign = 'right'; g.fillStyle = '#1E9E5A'; g.font = '600 28px Inter';
+  g.fillText(`${arrived} de ${cardItems.length}`, L.right, L.y + 56);
+  roundRect(g, L.left, L.y + 96, L.right - L.left, 10, 5); g.fillStyle = '#E8F7EF'; g.fill();
+  if (rows > 0.01) {
+    roundRect(g, L.left, L.y + 96, (L.right - L.left) * rows / cardItems.length, 10, 5);
+    g.fillStyle = '#1E9E5A'; g.fill();
+  }
+
+  // Linhas dos produtos.
+  let y = L.y + L.head;
+  cardItems.forEach(([name, price], k) => {
+    const r = rk[k];
+    if (r <= 0) return;
+    const h = L.row * r;
+    g.save();
+    g.beginPath(); g.rect(L.x, y, L.w2, h); g.clip(); // a linha "abre" de cima para baixo
+    // Flash verde-menta: começa cheio e vai a branco em ~0,6 s.
+    const flash = 1 - prog(t, arriveAt(k) + 0.1, arriveAt(k) + 0.7);
+    if (flash > 0) {
+      g.globalAlpha = flash; roundRect(g, L.x + 14, y + 6, L.w2 - 28, L.row - 12, 20);
+      g.fillStyle = '#E8F7EF'; g.fill();
+    }
+    if (k > 0) { g.globalAlpha = 1; g.fillStyle = '#CFE0D8'; g.fillRect(L.left, y, L.right - L.left, 2); }
+    g.globalAlpha = r;
+    const cy = y + h - L.row / 2;                     // o conteúdo desliza de cima para o sítio
+    g.fillStyle = '#1E9E5A'; g.beginPath(); g.arc(L.left + 12, cy, 8, 0, Math.PI * 2); g.fill();
+    g.textAlign = 'left'; g.fillStyle = '#12304A'; g.font = '500 34px Inter';
+    g.fillText(name, L.left + 36, cy + 1);
+    g.textAlign = 'right'; g.fillStyle = '#1E9E5A'; g.font = '700 34px Inter';
+    g.fillText(price, L.right, cy + 1);
+    g.restore();
+    y += h;
+  });
+
+  // Rodapé com o total, que vai subindo à medida que os produtos entram.
+  g.fillStyle = '#CFE0D8'; g.fillRect(L.left, y, L.right - L.left, 2);
+  g.textAlign = 'left'; g.fillStyle = '#546777'; g.font = '600 32px Inter';
+  g.fillText('Total', L.left, y + L.foot / 2);
+  g.textAlign = 'right'; g.fillStyle = '#12304A'; g.font = '800 38px Inter';
+  g.fillText(euros(total), L.right, y + L.foot / 2);
+  g.restore();
+  screenTex.live.needsUpdate = true;
+}
+
 const cards = [];
 function makeCards() {
   cardItems.forEach(([name, price]) => {
@@ -543,14 +633,15 @@ function renderFrame(t) {
   for (let k = 0; k < screenTimeline.length; k++) if (t >= screenTimeline[k][0]) i = k;
   const cur = screenTimeline[i], prev = screenTimeline[Math.max(0, i - 1)];
   const mix = i === 0 ? 1 : easeOut(prog(t, cur[0], cur[0] + 0.35));
+  if (cur[1] === 'live' || (prev[1] === 'live' && mix < 1)) drawLive(t); // só redesenha enquanto se vê
   screenA.material.map = screenTex[prev[1]]; screenB.material.map = screenTex[cur[1]];
   screenB.material.opacity = mix;
 
-  // Cartões a voar (14–17 s), com 300 ms entre cada um.
+  // Cartões a voar (14–17 s), com 300 ms entre cada um. Cada um aterra em cima da sua linha no ecrã.
   const from = robot ? robot.localToWorld(tmp.set(0, -0.002, 0.05)).clone() : v3(0, 0, 0.05);
-  const to = phone.localToWorld(new THREE.Vector3(0, 0.02, 0.006));
   cards.forEach((c, k) => {
-    const a = 14.0 + k * 0.3, d = 1.5;
+    const to = phone.localToWorld(new THREE.Vector3(0, rowLocalY(k), 0.006));
+    const a = CARD_START + k * CARD_GAP, d = CARD_FLY;
     const p = prog(t, a, a + d);
     c.visible = t > a && p < 1;
     if (!c.visible) return;
@@ -584,7 +675,7 @@ window.debugLook = (pos, tgt) => {
 window.sceneReady = (async () => {
   await document.fonts.ready;
   await Promise.all([document.fonts.load('600 46px Inter'), document.fonts.load('800 46px Inter'),
-    document.fonts.load('700 54px Inter'), document.fonts.load('400 25px "DejaVu Sans Mono"'),
+    document.fonts.load('700 54px Inter'), document.fonts.load('500 34px Inter'), document.fonts.load('700 34px Inter'), document.fonts.load('400 25px "DejaVu Sans Mono"'),
     document.fonts.load('italic 50px "Bitstream Charter"')]);
   buildKitchen();
   buildReceipt();
