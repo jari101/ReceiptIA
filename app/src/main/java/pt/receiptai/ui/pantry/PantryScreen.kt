@@ -44,6 +44,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
@@ -51,11 +53,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pt.receiptai.R
 import pt.receiptai.data.db.ShoppingItemEntity
+import pt.receiptai.domain.ItemSuggester
 import pt.receiptai.domain.ShoppingSuggestion
 import pt.receiptai.ui.components.AppCard
 import pt.receiptai.ui.components.Dates
 import pt.receiptai.ui.components.EmptyState
 import pt.receiptai.ui.components.ExpiryBadge
+import pt.receiptai.ui.components.HistorySuggestions
 import pt.receiptai.ui.components.ScreenPadding
 import pt.receiptai.ui.components.ScreenTitle
 import pt.receiptai.ui.components.SectionTitle
@@ -184,6 +188,12 @@ private fun IngredientsTab(state: PantryUiState, actions: PantryActions) {
 @Composable
 private fun ShoppingTab(state: PantryUiState, actions: PantryActions) {
     var newItem by rememberSaveable { mutableStateOf("") }
+    var fieldFocused by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    // Só procura no histórico enquanto estás a escrever no campo "Novo produto".
+    val typedSuggestions = remember(state.catalog, newItem, fieldFocused) {
+        if (fieldFocused) ItemSuggester.search(state.catalog, newItem) else emptyList()
+    }
     val pending = state.shopping.filter { !it.checked }
     val done = state.shopping.filter { it.checked }
 
@@ -223,19 +233,29 @@ private fun ShoppingTab(state: PantryUiState, actions: PantryActions) {
 
         item { SectionTitle(stringResource(R.string.shopping_to_buy)) }
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = newItem,
-                    onValueChange = { newItem = it },
-                    modifier = Modifier.weight(1f),
-                    placeholder = { Text(stringResource(R.string.shopping_new_item)) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                )
-                Spacer(Modifier.size(8.dp))
-                FilledTonalButton(onClick = { actions.onAddShopping(newItem); newItem = "" }, enabled = newItem.isNotBlank()) {
-                    Text(stringResource(R.string.add))
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = newItem,
+                        onValueChange = { newItem = it },
+                        modifier = Modifier.weight(1f).onFocusChanged { fieldFocused = it.isFocused },
+                        placeholder = { Text(stringResource(R.string.shopping_new_item)) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                    )
+                    Spacer(Modifier.size(8.dp))
+                    FilledTonalButton(onClick = { actions.onAddShopping(newItem); newItem = "" }, enabled = newItem.isNotBlank()) {
+                        Text(stringResource(R.string.add))
+                    }
                 }
+                HistorySuggestions(
+                    typedSuggestions,
+                    onPick = { s ->
+                        newItem = s.name // escreve o nome; depois tocas em "Adicionar"
+                        focusManager.clearFocus()
+                    },
+                    modifier = Modifier.padding(top = 6.dp),
+                )
             }
         }
         if (state.shopping.isEmpty()) {

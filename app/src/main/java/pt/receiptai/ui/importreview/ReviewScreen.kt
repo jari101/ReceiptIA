@@ -39,10 +39,13 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,9 +53,13 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pt.receiptai.R
+import pt.receiptai.domain.ItemSuggester
+import pt.receiptai.domain.ItemSuggestion
 import pt.receiptai.domain.Money
 import pt.receiptai.ui.components.AppCard
+import pt.receiptai.ui.components.HistorySuggestions
 import pt.receiptai.ui.recipesAddedText
 
 /**
@@ -63,6 +70,7 @@ import pt.receiptai.ui.recipesAddedText
 @Composable
 fun ReviewScreen(state: ImportUiState.Review, vm: ImportViewModel) {
     var showRaw by rememberSaveable { mutableStateOf(false) }
+    val catalog by vm.catalog.collectAsStateWithLifecycle()
     Scaffold(
         topBar = {
             TopAppBar(
@@ -103,7 +111,7 @@ fun ReviewScreen(state: ImportUiState.Review, vm: ImportViewModel) {
             }
             state.drafts.forEachIndexed { index, draft ->
                 item(key = "r$index") { DraftHeader(index, draft, state.drafts.size, vm) }
-                items(draft.items, key = { it.key }) { item -> DraftItemRow(index, item, vm) }
+                items(draft.items, key = { it.key }) { item -> DraftItemRow(index, item, catalog, vm) }
                 item(key = "a$index") {
                     TextButton(onClick = { vm.addItem(index) }) {
                         Icon(Icons.Outlined.Add, null); Spacer(Modifier.size(6.dp)); Text(stringResource(R.string.review_add_item))
@@ -156,26 +164,43 @@ private fun DraftHeader(index: Int, draft: DraftReceipt, count: Int, vm: ImportV
 }
 
 @Composable
-private fun DraftItemRow(receipt: Int, item: DraftItem, vm: ImportViewModel) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(
-            item.name, { v -> vm.updateItem(receipt, item.key) { it.copy(name = v) } }, Modifier.weight(1f),
-            label = { Text(stringResource(R.string.review_product)) }, singleLine = true,
+private fun DraftItemRow(receipt: Int, item: DraftItem, catalog: List<ItemSuggestion>, vm: ImportViewModel) {
+    var nameFocused by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    // Só procura no histórico enquanto estás a escrever no nome DESTE produto.
+    val suggestions = remember(catalog, item.name, nameFocused) {
+        if (nameFocused) ItemSuggester.search(catalog, item.name) else emptyList()
+    }
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                item.name, { v -> vm.updateItem(receipt, item.key) { it.copy(name = v) } },
+                Modifier.weight(1f).onFocusChanged { nameFocused = it.isFocused },
+                label = { Text(stringResource(R.string.review_product)) }, singleLine = true,
+            )
+            Spacer(Modifier.size(6.dp))
+            OutlinedTextField(
+                item.quantity, { v -> vm.updateItem(receipt, item.key) { it.copy(quantity = v) } }, Modifier.width(64.dp),
+                label = { Text(stringResource(R.string.review_qty)) }, singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            )
+            Spacer(Modifier.size(6.dp))
+            OutlinedTextField(
+                item.price, { v -> vm.updateItem(receipt, item.key) { it.copy(price = v) } }, Modifier.width(84.dp),
+                label = { Text("€") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                isError = Money.parseToCents(item.price) == null,
+            )
+            IconButton(onClick = { vm.removeItem(receipt, item.key) }) { Icon(Icons.Outlined.Close, stringResource(R.string.delete)) }
+        }
+        HistorySuggestions(
+            suggestions,
+            onPick = { s ->
+                vm.pickSuggestion(receipt, item.key, s)
+                focusManager.clearFocus() // fecha o teclado e a lista
+            },
+            modifier = Modifier.padding(top = 6.dp),
         )
-        Spacer(Modifier.size(6.dp))
-        OutlinedTextField(
-            item.quantity, { v -> vm.updateItem(receipt, item.key) { it.copy(quantity = v) } }, Modifier.width(64.dp),
-            label = { Text(stringResource(R.string.review_qty)) }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        )
-        Spacer(Modifier.size(6.dp))
-        OutlinedTextField(
-            item.price, { v -> vm.updateItem(receipt, item.key) { it.copy(price = v) } }, Modifier.width(84.dp),
-            label = { Text("€") }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            isError = Money.parseToCents(item.price) == null,
-        )
-        IconButton(onClick = { vm.removeItem(receipt, item.key) }) { Icon(Icons.Outlined.Close, stringResource(R.string.delete)) }
     }
 }
 

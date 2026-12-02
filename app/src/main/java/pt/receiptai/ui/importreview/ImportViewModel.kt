@@ -3,11 +3,18 @@ package pt.receiptai.ui.importreview
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import pt.receiptai.AppContainer
+import pt.receiptai.domain.ItemSuggester
+import pt.receiptai.domain.ItemSuggestion
 import pt.receiptai.domain.Money
 import pt.receiptai.domain.ReceiptSource
 import pt.receiptai.domain.formatQuantity
@@ -67,6 +74,16 @@ class ImportViewModel(private val container: AppContainer) : ViewModel() {
 
     private var nextKey = 0L
 
+    /**
+     * Os produtos que já compraste, para as sugestões ao escrever um produto.
+     * O catálogo é montado fora do ecrã (Dispatchers.Default) e só se lê a base de dados
+     * enquanto o ecrã "Rever recibo" está aberto (WhileSubscribed).
+     */
+    val catalog: StateFlow<List<ItemSuggestion>> = container.receipts.purchaseLines
+        .map(ItemSuggester::catalog)
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     fun importUri(uri: Uri, source: ReceiptSource) = importUris(listOf(uri), source)
 
     /** Um ou vários ficheiros de uma vez (também .zip, com recibos e/ou receitas). */
@@ -123,6 +140,20 @@ class ImportViewModel(private val container: AppContainer) : ViewModel() {
 
     fun addItem(receipt: Int) = updateReceipt(receipt) { it.copy(items = it.items + DraftItem(nextKey++, "", "1", "")) }
     fun removeItem(receipt: Int, key: Long) = updateReceipt(receipt) { r -> r.copy(items = r.items.filterNot { it.key == key }) }
+
+    /**
+     * Tocaste numa sugestão: escreve o nome e o último preço (vezes a quantidade).
+     * Se o preço já estiver preenchido (ex.: lido do recibo), não lhe mexemos:
+     * o preço do recibo é o verdadeiro, o do histórico é só uma ajuda.
+     */
+    fun pickSuggestion(receipt: Int, key: Long, suggestion: ItemSuggestion) = updateItem(receipt, key) { item ->
+        val price = if (Money.parseToCents(item.price) == null) {
+            Money.toPlain(suggestion.priceFor(parseQuantity(item.quantity) ?: 1.0))
+        } else {
+            item.price
+        }
+        item.copy(name = suggestion.name, price = price)
+    }
 
     // ------- guardar / cancelar -------
     fun save() {

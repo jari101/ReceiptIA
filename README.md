@@ -36,6 +36,17 @@ Com essas compras, a app mostra estatísticas, avisa quando a comida está a est
   - "Partilhar com ReceiptAI" a partir do e-mail ou do browser.
   - CSV, JSON e faturas eletrónicas XML (UBL e SAF-T).
   - Antes de guardar, o ecrã **Rever recibo** deixa corrigir produtos e preços.
+- **Sugestões ao escrever à mão**: quando escreves um produto no **Rever recibo** ou na **Lista de compras**, a app procura no teu histórico e mostra, por baixo do campo, os produtos que já compraste (os mais recentes primeiro).
+  - No recibo, ao tocar numa sugestão, preenche o nome e o último preço. Se o preço já estiver escrito (por exemplo, lido da foto), não lhe mexe.
+  - Na lista de compras, preenche o nome. O que já está na lista não aparece.
+  - Começa a sugerir a partir de 2 letras, não liga a acentos nem a maiúsculas ("pao" encontra "Pão de forma") e mostra no máximo 5 produtos.
+
+<p align="center">
+  <img src="docs/screenshots/7_sugestoes_recibo.png" width="200" alt="Sugestões no recibo escrito à mão">
+  <img src="docs/screenshots/7_sugestoes_recibo_escuro.png" width="200" alt="Sugestões no recibo, tema escuro">
+  <img src="docs/screenshots/7_sugestoes_lista.png" width="200" alt="Sugestões na lista de compras">
+</p>
+
 - **Estatísticas**: quanto dinheiro gastaste nesta **semana, mês ou ano**, a comparação com o período anterior, um gráfico e as **coisas compradas mais vezes**.
 - **Registos**: todas as compras, com o preço. **Ao tocar numa compra, abre um menu** com todos os produtos dessa compra. Também dá para pesquisar e apagar.
 - **Despensa**: guarda os ingredientes com a validade estimada e **avisa** (notificação diária) quando estão a chegar ao fim do prazo.
@@ -68,7 +79,7 @@ Pela linha de comandos:
 
 ```bash
 ./gradlew assembleDebug        # cria app/build/outputs/apk/debug/app-debug.apk
-./gradlew testDebugUnitTest    # corre os testes (39)
+./gradlew testDebugUnitTest    # corre os testes (95)
 ./gradlew recordRoborazziDebug # gera as capturas de ecrã em docs/screenshots
 ```
 
@@ -78,7 +89,7 @@ Pela linha de comandos:
 |---|---|
 | `app/src/main/java/pt/receiptai/parser/` | Lê o texto/ficheiro do recibo → produtos, preços, data e loja. |
 | `.../importer/` | Recebe o recibo (ficheiro, câmara, link) e escolhe o leitor certo. Inclui o OCR do ML Kit. |
-| `.../domain/` | As "regras" da app: dinheiro em cêntimos, validades, estatísticas, lista automática, receitas. |
+| `.../domain/` | As "regras" da app: dinheiro em cêntimos, validades, estatísticas, lista automática, receitas, sugestões do histórico (`ItemSuggester`). |
 | `.../data/` | Base de dados **Room** (tabelas e consultas) e repositórios. |
 | `.../ui/` | Ecrãs em **Jetpack Compose** (um ViewModel por ecrã) e o tema com as cores do logótipo. |
 | `.../work/` | Tarefa diária (WorkManager) que envia os avisos de validade. |
