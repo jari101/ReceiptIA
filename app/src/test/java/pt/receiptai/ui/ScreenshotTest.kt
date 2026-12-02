@@ -4,14 +4,20 @@ import android.app.Application
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -39,6 +45,7 @@ import pt.receiptai.domain.StatsCalculator
 import pt.receiptai.domain.StatsPeriod
 import pt.receiptai.importer.ImportSummary
 import pt.receiptai.parser.ReceiptFileType
+import pt.receiptai.ui.components.HistorySuggestionsTag
 import pt.receiptai.ui.home.HomeScreen
 import pt.receiptai.ui.home.HomeUiState
 import pt.receiptai.ui.home.HomeViewModel
@@ -220,4 +227,40 @@ class ScreenshotTest {
 
     @Test fun despensa() = shot("5_despensa") { PantryScreen(pantryState(), initialTab = 0) }
     @Test fun listaDeCompras() = shot("5_lista_compras") { PantryScreen(pantryState(), initialTab = 1) }
+
+    /** Recibo escrito à mão: escreves "lei" no produto e aparece a lista "Já compraste". */
+    @OptIn(ExperimentalTestApi::class)
+    private fun sugestoesRecibo(name: String, dark: Boolean) {
+        val container = AppContainer(ApplicationProvider.getApplicationContext()) { today }
+        runBlocking { container.receipts.loadDemoData() }
+        val vm = ImportViewModel(container).apply { startManual(); addItem(0) }
+        compose.setContent {
+            ReceiptAiTheme(darkTheme = dark) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    val state by vm.state.collectAsStateWithLifecycle()
+                    (state as? ImportUiState.Review)?.let { ReviewScreen(it, vm) }
+                }
+            }
+        }
+        compose.onNodeWithText("Produto").performClick()
+        compose.onNodeWithText("Produto").performTextInput("lei")
+        compose.waitUntilAtLeastOneExists(hasTestTag(HistorySuggestionsTag), 5_000)
+        captureScreenRoboImage("../docs/screenshots/$name.png")
+    }
+
+    @Test fun sugestoesRecibo() = sugestoesRecibo("7_sugestoes_recibo", dark = false)
+    @Test fun sugestoesReciboEscuro() = sugestoesRecibo("7_sugestoes_recibo_escuro", dark = true)
+
+    /** Lista de compras: escreves "ba" no "Novo produto" e aparecem as bananas e a batata. */
+    @Test
+    fun sugestoesListaCompras() {
+        val state = pantryState()
+        compose.setContent {
+            ReceiptAiTheme { Surface(color = MaterialTheme.colorScheme.background) { PantryScreen(state, initialTab = 1) } }
+        }
+        compose.onNode(hasSetTextAction()).performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("ba")
+        compose.waitForIdle()
+        captureScreenRoboImage("../docs/screenshots/7_sugestoes_lista.png")
+    }
 }
