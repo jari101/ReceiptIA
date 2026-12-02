@@ -10,6 +10,8 @@ import kotlinx.coroutines.launch
 import pt.receiptai.AppContainer
 import pt.receiptai.data.db.PantryItemEntity
 import pt.receiptai.data.db.ShoppingItemEntity
+import pt.receiptai.domain.ItemSuggester
+import pt.receiptai.domain.ItemSuggestion
 import pt.receiptai.domain.PurchaseLine
 import pt.receiptai.domain.ShoppingListPlanner
 import pt.receiptai.domain.ShoppingSuggestion
@@ -23,6 +25,8 @@ data class PantryUiState(
     val items: List<PantryRow> = emptyList(),
     val shopping: List<ShoppingItemEntity> = emptyList(),
     val suggestions: List<ShoppingSuggestion> = emptyList(),
+    /** Os produtos que já compraste, para as sugestões ao escrever um "Novo produto". */
+    val catalog: List<ItemSuggestion> = emptyList(),
 )
 
 class PantryViewModel(private val container: AppContainer) : ViewModel() {
@@ -61,6 +65,8 @@ class PantryViewModel(private val container: AppContainer) : ViewModel() {
                 shopping = shopping,
                 // Não sugerir o que já está na lista.
                 suggestions = ShoppingListPlanner.suggest(history, today).filter { it.normalizedName !in inList }.take(10),
+                // Também aqui: o que já está na lista não aparece nas sugestões ao escrever.
+                catalog = ItemSuggester.catalog(history).filter { it.normalizedName !in inList },
             )
         }
     }

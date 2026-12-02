@@ -72,6 +72,7 @@
     <string name="review_printed_total">O recibo diz %1$s — confirma os preços.</string>
     <string name="review_show_text">Ver o texto lido</string>
     <string name="review_hide_text">Esconder o texto lido</string>
+    <string name="history_suggestions_title">Já compraste</string>
 
     <!-- Estatísticas -->
     <string name="stats_title">Estatísticas</string>
