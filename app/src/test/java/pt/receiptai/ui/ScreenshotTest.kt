@@ -204,25 +204,66 @@ class ScreenshotTest {
         captureScreenRoboImage("../docs/screenshots/4_receitas_opcional.png")
     }
 
-    /** Ecrã Rever depois de importar um .zip com recibos e receitas: o cartão de resumo no topo. */
+    private fun importVm() = ImportViewModel(AppContainer(ApplicationProvider.getApplicationContext()) { today })
+
+    /** Rever depois de importar um .zip com recibos e receitas: o cartão de resumo no topo. */
+    private fun zipReview() = ImportUiState.Review(
+        drafts = listOf(
+            DraftReceipt(
+                "Mercado do Bairro", "15/11/2026",
+                listOf(DraftItem(1, "Leite meio gordo 1L", "6", "5,34"), DraftItem(2, "Bananas", "1,2", "1,55")),
+            ),
+            DraftReceipt("Padaria Aurora", "17/11/2026", listOf(DraftItem(3, "Pão de mistura", "1", "1,20"))),
+        ),
+        rawText = "",
+        source = ReceiptSource.FICHEIRO,
+        type = ReceiptFileType.ZIP,
+        summary = ImportSummary("recibos-e-receitas.zip", fileCount = 7, readCount = 5, ignored = listOf("notas.docx", "foto-desfocada.jpg")),
+        recipes = RecipeImportCount(added = 3, alreadyExisted = 1),
+    )
+
+    @Test fun importarResumo() = shot("6_importar_resumo", dark = true) { ReviewScreen(zipReview(), importVm()) }
+
+    /** O mesmo resumo no tema claro (usado no guia da app em PowerPoint). */
+    @Test fun importarFicheiros() = shot("8_importar_ficheiros") { ReviewScreen(zipReview(), importVm()) }
+
+    /** Início com o menu "Como queres adicionar o recibo?" aberto (janela própria → ecrã inteiro). */
+    @OptIn(ExperimentalRoborazziApi::class)
     @Test
-    fun importarResumo() {
-        val vm = ImportViewModel(AppContainer(ApplicationProvider.getApplicationContext()) { today })
+    fun importarMenu() {
+        val state = homeState()
+        compose.setContent {
+            ReceiptAiTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    HomeScreen(state, {}, {}, {}, {}, {})
+                    ImportOptionsSheet(onDismiss = {}, onFiles = {}, onCamera = {}, onLink = {}, onManual = {})
+                }
+            }
+        }
+        compose.waitForIdle()
+        captureScreenRoboImage("../docs/screenshots/8_importar_menu.png")
+    }
+
+    /** Rever depois de uma foto com a câmara: o OCR leu a loja, a data e os produtos. */
+    @Test
+    fun importarFoto() {
         val state = ImportUiState.Review(
             drafts = listOf(
                 DraftReceipt(
-                    "Mercado do Bairro", "15/11/2026",
-                    listOf(DraftItem(1, "Leite meio gordo 1L", "6", "5,34"), DraftItem(2, "Bananas", "1,2", "1,55")),
+                    "Mercado do Bairro", "19/11/2026",
+                    listOf(
+                        DraftItem(1, "Leite 1L", "2", "1,78"),
+                        DraftItem(2, "Ovos (12)", "1", "2,99"),
+                        DraftItem(3, "Tomate", "0,8", "1,59"),
+                        DraftItem(4, "Esparguete", "1", "0,89"),
+                    ),
                 ),
-                DraftReceipt("Padaria Aurora", "17/11/2026", listOf(DraftItem(3, "Pão de mistura", "1", "1,20"))),
             ),
-            rawText = "",
-            source = ReceiptSource.FICHEIRO,
-            type = ReceiptFileType.ZIP,
-            summary = ImportSummary("recibos-e-receitas.zip", fileCount = 7, readCount = 5, ignored = listOf("notas.docx", "foto-desfocada.jpg")),
-            recipes = RecipeImportCount(added = 3, alreadyExisted = 1),
+            rawText = "MERCADO DO BAIRRO\n19/11/2026\nLEITE 1L  2 x 0,89  1,78\nOVOS (12)  2,99\nTOMATE  0,800 kg  1,59\nESPARGUETE  0,89\nTOTAL  7,25",
+            source = ReceiptSource.CAMARA,
+            type = ReceiptFileType.IMAGEM,
         )
-        shot("6_importar_resumo", dark = true) { ReviewScreen(state, vm) }
+        shot("8_importar_foto") { ReviewScreen(state, importVm()) }
     }
 
     @Test fun despensa() = shot("5_despensa") { PantryScreen(pantryState(), initialTab = 0) }
