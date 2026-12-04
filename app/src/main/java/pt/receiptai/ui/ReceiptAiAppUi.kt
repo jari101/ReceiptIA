@@ -254,24 +254,22 @@ fun ReceiptAiAppUi(shared: SharedContent?, onSharedConsumed: () -> Unit) {
     }
 
     if (showSheet) {
-        ModalBottomSheet(onDismissRequest = { showSheet = false }, containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
-            Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
-                Text(stringResource(R.string.import_sheet_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
-                SheetOption(Icons.Outlined.UploadFile, R.string.import_file, R.string.import_file_hint) {
-                    showSheet = false
-                    pickFiles.launch(
-                        arrayOf(
-                            "application/pdf", "image/*", "text/*", "application/json", "application/xml",
-                            "text/xml", "text/csv", "text/comma-separated-values", "text/html",
-                            "application/zip", "application/x-zip-compressed",
-                        ),
-                    )
-                }
-                SheetOption(Icons.Outlined.CameraAlt, R.string.import_camera, R.string.import_camera_hint) { showSheet = false; openCamera() }
-                SheetOption(Icons.Outlined.Link, R.string.import_link, R.string.import_link_hint) { showSheet = false; showLinkDialog = true }
-                SheetOption(Icons.Outlined.EditNote, R.string.import_manual, R.string.import_manual_hint) { showSheet = false; importVm.startManual() }
-            }
-        }
+        ImportOptionsSheet(
+            onDismiss = { showSheet = false },
+            onFiles = {
+                showSheet = false
+                pickFiles.launch(
+                    arrayOf(
+                        "application/pdf", "image/*", "text/*", "application/json", "application/xml",
+                        "text/xml", "text/csv", "text/comma-separated-values", "text/html",
+                        "application/zip", "application/x-zip-compressed",
+                    ),
+                )
+            },
+            onCamera = { showSheet = false; openCamera() },
+            onLink = { showSheet = false; showLinkDialog = true },
+            onManual = { showSheet = false; importVm.startManual() },
+        )
     }
 
     if (showLinkDialog) {
@@ -292,6 +290,30 @@ fun ReceiptAiAppUi(shared: SharedContent?, onSharedConsumed: () -> Unit) {
             confirmButton = { TextButton(onClick = importVm::cancel) { Text(stringResource(R.string.ok)) } },
             dismissButton = { TextButton(onClick = { importVm.startManual() }) { Text(stringResource(R.string.import_manual)) } },
         )
+    }
+}
+
+/**
+ * Menu "Como queres adicionar o recibo?" (ficheiros, câmara, link ou à mão).
+ * Está numa função à parte para os testes conseguirem fazer a captura de ecrã dele.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ImportOptionsSheet(
+    onDismiss: () -> Unit,
+    onFiles: () -> Unit,
+    onCamera: () -> Unit,
+    onLink: () -> Unit,
+    onManual: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
+        Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
+            Text(stringResource(R.string.import_sheet_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+            SheetOption(Icons.Outlined.UploadFile, R.string.import_file, R.string.import_file_hint, onFiles)
+            SheetOption(Icons.Outlined.CameraAlt, R.string.import_camera, R.string.import_camera_hint, onCamera)
+            SheetOption(Icons.Outlined.Link, R.string.import_link, R.string.import_link_hint, onLink)
+            SheetOption(Icons.Outlined.EditNote, R.string.import_manual, R.string.import_manual_hint, onManual)
+        }
     }
 }
 
