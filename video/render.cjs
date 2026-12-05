@@ -37,7 +37,7 @@ function serve() {
   if (preview) {
     const dir = path.join(__dirname, 'preview');
     fs.mkdirSync(dir, { recursive: true });
-    for (const t of [1.9, 3.4, 9.8, 15.0, 21.0]) {
+    for (const t of [1.9, 3.4, 9.8, 15.0, 16.1, 17.2, 18.2, 21.0]) {
       await page.evaluate((x) => window.renderFrame(x), t);
       await page.screenshot({ path: path.join(dir, `t${String(t).replace('.', '_')}.png`) });
       console.log('preview', t);
