@@ -113,8 +113,9 @@ interface ShoppingDao {
     @Update suspend fun update(item: ShoppingItemEntity)
     @Delete suspend fun delete(item: ShoppingItemEntity)
 
-    @Query("DELETE FROM shopping_items WHERE checked = 1")
-    suspend fun deleteChecked()
+    /** Apaga os produtos RISCADOS entre estes [ids] (os que estão no ecrã). Os não riscados ficam sempre. */
+    @Query("DELETE FROM shopping_items WHERE checked = 1 AND id IN (:ids)")
+    suspend fun deleteChecked(ids: List<Long>)
 
     @Query("DELETE FROM shopping_items WHERE id = :id")
     suspend fun deleteById(id: Long)

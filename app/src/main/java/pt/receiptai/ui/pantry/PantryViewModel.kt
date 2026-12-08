@@ -64,7 +64,8 @@ class PantryViewModel(private val container: AppContainer) : ViewModel() {
     fun addAllSuggestions() = launch { container.shopping.addAll(state.value.suggestions.map { it.name }, isAuto = true) }
     fun toggle(item: ShoppingItemEntity) = launch { container.shopping.toggle(item) }
     fun delete(item: ShoppingItemEntity) = launch { container.shopping.delete(item) }
-    fun clearChecked() = launch { container.shopping.clearChecked() }
+    // Apaga só os riscados que estão no ecrã: com uma pesquisa escrita, os riscados escondidos ficam.
+    fun clearChecked() = launch { container.shopping.clearChecked(state.value.shopping.filter { it.checked }.map { it.id }) }
 
     private fun launch(block: suspend () -> Unit) { viewModelScope.launch { block() } }
 

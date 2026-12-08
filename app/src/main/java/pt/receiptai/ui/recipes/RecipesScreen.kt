@@ -79,6 +79,7 @@ import pt.receiptai.ui.components.AppCard
 import pt.receiptai.ui.components.EmptyState
 import pt.receiptai.ui.components.Pill
 import pt.receiptai.ui.components.ScreenTitle
+import pt.receiptai.ui.components.SearchField
 import pt.receiptai.ui.components.appViewModel
 import pt.receiptai.ui.components.label
 import pt.receiptai.ui.theme.EaseOutStrong
@@ -89,6 +90,7 @@ fun RecipesRoute(onNewRecipe: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     RecipesScreen(
         state, onNewRecipe, vm::toggleCookMode, vm::setMealType, vm::toggleDiet, vm::toggleExpanded, vm::addMissingToShopping, vm::delete,
+        onQuery = vm::setQuery,
     )
 }
 
@@ -103,6 +105,7 @@ fun RecipesScreen(
     onToggleExpanded: (Long) -> Unit,
     onAddMissing: (RecipeCardData) -> Unit,
     onDelete: (Long) -> Unit,
+    onQuery: (String) -> Unit = {},
 ) {
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -111,6 +114,8 @@ fun RecipesScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { ScreenTitle(stringResource(R.string.recipes_title), stringResource(R.string.recipes_subtitle)) }
+            // Procura no nome e nos ingredientes; junta-se aos filtros de baixo.
+            item { SearchField(state.query, onQuery, stringResource(R.string.recipes_search)) }
 
             item {
                 // O botão principal: examina a despensa e mostra o que dá para cozinhar.
@@ -154,11 +159,19 @@ fun RecipesScreen(
 
             if (state.recipes.isEmpty() && !state.loading) {
                 item {
-                    EmptyState(
-                        Icons.Outlined.RestaurantMenu,
-                        stringResource(R.string.recipes_empty_title),
-                        stringResource(if (state.cookMode) R.string.recipes_empty_cook else R.string.recipes_empty_filters),
-                    )
+                    if (state.query.isNotBlank()) {
+                        EmptyState(
+                            Icons.Outlined.RestaurantMenu,
+                            stringResource(R.string.search_no_results),
+                            stringResource(R.string.recipes_no_results_message, state.query.trim()),
+                        )
+                    } else {
+                        EmptyState(
+                            Icons.Outlined.RestaurantMenu,
+                            stringResource(R.string.recipes_empty_title),
+                            stringResource(if (state.cookMode) R.string.recipes_empty_cook else R.string.recipes_empty_filters),
+                        )
+                    }
                 }
             }
             items(state.recipes, key = { it.match.recipe.id }) { card ->
