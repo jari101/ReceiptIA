@@ -204,5 +204,6 @@ class ShoppingRepository(private val db: ReceiptAiDatabase) {
     suspend fun toggle(item: ShoppingItemEntity) = dao.update(item.copy(checked = !item.checked))
     suspend fun delete(item: ShoppingItemEntity) = dao.delete(item)
     suspend fun deleteById(id: Long) = dao.deleteById(id)
-    suspend fun clearChecked() = dao.deleteChecked()
+    /** "Limpar comprados": apaga os riscados entre estes [ids]. */
+    suspend fun clearChecked(ids: List<Long>) = dao.deleteChecked(ids)
 }

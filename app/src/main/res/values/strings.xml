@@ -107,7 +107,8 @@
     <string name="records_search">Procurar loja ou produto</string>
     <string name="records_empty_title">Ainda não há registos</string>
     <string name="records_empty_message">As compras aparecem aqui depois de importares um recibo.</string>
-    <string name="records_no_results">Sem resultados</string>
+    <!-- Usado em todas as barras de pesquisa (Registos, Receitas, Ingredientes e Lista de compras). -->
+    <string name="search_no_results">Sem resultados</string>
     <string name="records_no_results_message">Nenhuma compra tem essa loja ou produto.</string>
     <string name="records_delete">Apagar compra</string>
     <string name="records_delete_title">Apagar esta compra?</string>
@@ -135,6 +136,8 @@
     <string name="recipes_empty_title">Nenhuma receita</string>
     <string name="recipes_empty_cook">Ainda não tens ingredientes suficientes. Importa um recibo ou vê todas as receitas.</string>
     <string name="recipes_empty_filters">Experimenta tirar alguns filtros.</string>
+    <string name="recipes_search">Procurar receita ou ingrediente</string>
+    <string name="recipes_no_results_message">Nenhuma receita encontrada para «%1$s». Experimenta outra palavra ou tira alguns filtros.</string>
     <string name="meal_breakfast">Pequeno-almoço</string>
     <string name="meal_snack">Lanche</string>
     <string name="meal_lunch">Almoço</string>
@@ -170,6 +173,8 @@
     <string name="pantry_expiry_of">Validade: %1$s</string>
     <string name="pantry_add_title">Adicionar ingrediente</string>
     <string name="pantry_add_label">Nome do ingrediente</string>
+    <string name="pantry_search">Procurar ingrediente</string>
+    <string name="pantry_no_results_message">Nenhum ingrediente da despensa tem «%1$s» no nome.</string>
     <string name="expires_today">Expira hoje</string>
     <string name="expires_tomorrow">Expira amanhã</string>
 
@@ -184,6 +189,8 @@
     <string name="shopping_clear_checked">Limpar comprados</string>
     <string name="shopping_empty_title">Lista vazia</string>
     <string name="shopping_empty_message">Adiciona produtos ou usa as sugestões automáticas.</string>
+    <string name="shopping_search">Procurar na lista</string>
+    <string name="shopping_no_results_message">Nenhum produto da lista tem «%1$s» no nome.</string>
 
     <!-- Notificações -->
     <string name="notif_channel_name">Validade dos alimentos</string>

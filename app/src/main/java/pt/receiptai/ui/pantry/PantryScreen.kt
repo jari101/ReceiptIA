@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
@@ -62,6 +63,7 @@ import pt.receiptai.ui.components.ExpiryBadge
 import pt.receiptai.ui.components.HistorySuggestions
 import pt.receiptai.ui.components.ScreenPadding
 import pt.receiptai.ui.components.ScreenTitle
+import pt.receiptai.ui.components.SearchField
 import pt.receiptai.ui.components.SectionTitle
 import pt.receiptai.ui.components.appViewModel
 import java.time.Instant
@@ -79,6 +81,7 @@ fun PantryRoute(initialTab: Int = 0) {
             onUsed = vm::markUsed, onExpiry = vm::updateExpiry, onAddIngredient = vm::addIngredient,
             onAddShopping = vm::addShopping, onAddSuggestion = vm::addSuggestion, onAddAll = vm::addAllSuggestions,
             onToggle = vm::toggle, onDelete = vm::delete, onClearChecked = vm::clearChecked,
+            onIngredientsQuery = vm::setIngredientsQuery, onShoppingQuery = vm::setShoppingQuery,
         ),
     )
 }
@@ -93,7 +96,12 @@ class PantryActions(
     val onToggle: (ShoppingItemEntity) -> Unit = {},
     val onDelete: (ShoppingItemEntity) -> Unit = {},
     val onClearChecked: () -> Unit = {},
+    val onIngredientsQuery: (String) -> Unit = {},
+    val onShoppingQuery: (String) -> Unit = {},
 )
+
+/** Etiqueta do campo "Novo produto" da Lista de compras, para os testes o distinguirem da pesquisa. */
+const val NewShoppingItemTag = "newShoppingItem"
 
 @Composable
 fun PantryScreen(state: PantryUiState, initialTab: Int = 0, actions: PantryActions = PantryActions()) {
@@ -121,6 +129,7 @@ private fun IngredientsTab(state: PantryUiState, actions: PantryActions) {
     var adding by remember { mutableStateOf(false) }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = ScreenPadding, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { SearchField(state.ingredientsQuery, actions.onIngredientsQuery, stringResource(R.string.pantry_search)) }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -136,7 +145,17 @@ private fun IngredientsTab(state: PantryUiState, actions: PantryActions) {
             }
         }
         if (state.items.isEmpty() && !state.loading) {
-            item { EmptyState(Icons.Outlined.Kitchen, stringResource(R.string.pantry_empty_title), stringResource(R.string.pantry_empty_message)) }
+            item {
+                if (state.ingredientsQuery.isNotBlank()) {
+                    EmptyState(
+                        Icons.Outlined.Kitchen,
+                        stringResource(R.string.search_no_results),
+                        stringResource(R.string.pantry_no_results_message, state.ingredientsQuery.trim()),
+                    )
+                } else {
+                    EmptyState(Icons.Outlined.Kitchen, stringResource(R.string.pantry_empty_title), stringResource(R.string.pantry_empty_message))
+                }
+            }
         }
         items(state.items, key = { it.id }) { row ->
             AppCard {
@@ -198,6 +217,8 @@ private fun ShoppingTab(state: PantryUiState, actions: PantryActions) {
     val done = state.shopping.filter { it.checked }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = ScreenPadding, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Filtra os produtos da lista e as sugestões automáticas.
+        item { SearchField(state.shoppingQuery, actions.onShoppingQuery, stringResource(R.string.shopping_search)) }
         if (state.suggestions.isNotEmpty()) {
             item {
                 SectionTitle(stringResource(R.string.shopping_suggestions)) {
@@ -238,7 +259,7 @@ private fun ShoppingTab(state: PantryUiState, actions: PantryActions) {
                     OutlinedTextField(
                         value = newItem,
                         onValueChange = { newItem = it },
-                        modifier = Modifier.weight(1f).onFocusChanged { fieldFocused = it.isFocused },
+                        modifier = Modifier.weight(1f).onFocusChanged { fieldFocused = it.isFocused }.testTag(NewShoppingItemTag),
                         placeholder = { Text(stringResource(R.string.shopping_new_item)) },
                         singleLine = true,
                         shape = RoundedCornerShape(16.dp),
@@ -259,7 +280,17 @@ private fun ShoppingTab(state: PantryUiState, actions: PantryActions) {
             }
         }
         if (state.shopping.isEmpty()) {
-            item { EmptyState(Icons.Outlined.ShoppingCart, stringResource(R.string.shopping_empty_title), stringResource(R.string.shopping_empty_message)) }
+            item {
+                if (state.shoppingQuery.isNotBlank()) {
+                    EmptyState(
+                        Icons.Outlined.ShoppingCart,
+                        stringResource(R.string.search_no_results),
+                        stringResource(R.string.shopping_no_results_message, state.shoppingQuery.trim()),
+                    )
+                } else {
+                    EmptyState(Icons.Outlined.ShoppingCart, stringResource(R.string.shopping_empty_title), stringResource(R.string.shopping_empty_message))
+                }
+            }
         }
         items(pending + done, key = { it.id }) { item ->
             AppCard {
@@ -277,6 +308,7 @@ private fun ShoppingTab(state: PantryUiState, actions: PantryActions) {
                 }
             }
         }
+        // "Limpar comprados" apaga só os riscados que estão no ecrã (ver PantryViewModel.clearChecked).
         if (done.isNotEmpty()) {
             item { TextButton(onClick = actions.onClearChecked) { Text(stringResource(R.string.shopping_clear_checked)) } }
         }

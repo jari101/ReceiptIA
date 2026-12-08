@@ -8,7 +8,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -54,6 +53,7 @@ import pt.receiptai.ui.importreview.DraftReceipt
 import pt.receiptai.ui.importreview.ImportUiState
 import pt.receiptai.ui.importreview.ImportViewModel
 import pt.receiptai.ui.importreview.ReviewScreen
+import pt.receiptai.ui.pantry.NewShoppingItemTag
 import pt.receiptai.ui.pantry.PantryScreen
 import pt.receiptai.ui.pantry.PantryViewModel
 import pt.receiptai.ui.recipes.RecipesScreen
@@ -126,12 +126,14 @@ class ScreenshotTest {
         RecordsUiState(loading = false, groups = RecordsViewModel.group(all), expanded = setOf(all.first().receipt.id), totalReceipts = all.size)
     }
 
-    private fun pantryState() = runBlocking {
+    private fun pantryState(ingredientsQuery: String = "", shoppingQuery: String = "") = runBlocking {
         PantryViewModel.buildState(
             db.pantryDao().observeActive().first(),
             db.shoppingDao().observeAll().first(),
             ReceiptRepository(db) { today }.purchaseLines.first(),
             today,
+            ingredientsQuery,
+            shoppingQuery,
         )
     }
 
@@ -139,6 +141,12 @@ class ScreenshotTest {
         val recipes = db.recipeDao().observeAll().first()
         val state = RecipesViewModel.buildState(recipes, db.pantryDao().observeActive().first(), null, emptySet(), cookMode, emptySet(), today)
         state.copy(expanded = setOfNotNull(state.recipes.firstOrNull()?.match?.recipe?.id))
+    }
+
+    private fun recipesSearch(query: String) = runBlocking {
+        RecipesViewModel.buildState(
+            db.recipeDao().observeAll().first(), db.pantryDao().observeActive().first(), null, emptySet(), false, emptySet(), today, query,
+        )
     }
 
     @Test fun inicio() = shot("1_inicio") { HomeScreen(homeState(), {}, {}, {}, {}, {}) }
@@ -269,6 +277,11 @@ class ScreenshotTest {
     @Test fun despensa() = shot("5_despensa") { PantryScreen(pantryState(), initialTab = 0) }
     @Test fun listaDeCompras() = shot("5_lista_compras") { PantryScreen(pantryState(), initialTab = 1) }
 
+    /** As barras de pesquisa: "frango" nas Receitas (nome ou ingredientes), "leite" nos Ingredientes e "azeite" na Lista. */
+    @Test fun pesquisaReceitas() = shot("9_pesquisa_receitas") { RecipesScreen(recipesSearch("frango"), {}, {}, {}, {}, {}, {}, {}) }
+    @Test fun pesquisaIngredientes() = shot("9_pesquisa_ingredientes", dark = true) { PantryScreen(pantryState(ingredientsQuery = "leite"), initialTab = 0) }
+    @Test fun pesquisaLista() = shot("9_pesquisa_lista") { PantryScreen(pantryState(shoppingQuery = "azeite"), initialTab = 1) }
+
     /** Recibo escrito à mão: escreves "lei" no produto e aparece a lista "Já compraste". */
     @OptIn(ExperimentalTestApi::class)
     private fun sugestoesRecibo(name: String, dark: Boolean) {
@@ -299,8 +312,8 @@ class ScreenshotTest {
         compose.setContent {
             ReceiptAiTheme { Surface(color = MaterialTheme.colorScheme.background) { PantryScreen(state, initialTab = 1) } }
         }
-        compose.onNode(hasSetTextAction()).performClick()
-        compose.onNode(hasSetTextAction()).performTextInput("ba")
+        compose.onNode(hasTestTag(NewShoppingItemTag)).performClick()
+        compose.onNode(hasTestTag(NewShoppingItemTag)).performTextInput("ba")
         compose.waitForIdle()
         captureScreenRoboImage("../docs/screenshots/7_sugestoes_lista.png")
     }

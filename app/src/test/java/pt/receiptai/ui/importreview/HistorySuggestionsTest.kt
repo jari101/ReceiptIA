@@ -3,7 +3,6 @@ package pt.receiptai.ui.importreview
 import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -30,6 +29,7 @@ import pt.receiptai.domain.ReceiptSource
 import pt.receiptai.parser.ParsedItem
 import pt.receiptai.parser.ParsedReceipt
 import pt.receiptai.ui.components.HistorySuggestionsTag
+import pt.receiptai.ui.pantry.NewShoppingItemTag
 import pt.receiptai.ui.pantry.PantryScreen
 import pt.receiptai.ui.pantry.PantryViewModel
 import pt.receiptai.ui.theme.ReceiptAiTheme
@@ -126,7 +126,7 @@ class HistorySuggestionsTest {
         val state = PantryViewModel.buildState(emptyList(), emptyList(), listOf(line("Leite meio gordo 1L")), today)
         compose.setContent { ReceiptAiTheme { PantryScreen(state, initialTab = 1) } }
 
-        val field = hasSetTextAction()
+        val field = hasTestTag(NewShoppingItemTag) // o "Novo produto" (a barra de pesquisa também é um campo de texto)
         compose.onNode(field).performClick()
         compose.onNode(field).performTextInput("lei")
         compose.onNodeWithTag(HistorySuggestionsTag).assertExists()

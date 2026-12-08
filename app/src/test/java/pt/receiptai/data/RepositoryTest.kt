@@ -95,7 +95,7 @@ class RepositoryTest {
         shopping.add("Leite")
         shopping.add("Pão")
         shopping.toggle(shopping.items.first().first { it.name == "Leite" })
-        shopping.clearChecked()
+        shopping.clearChecked(shopping.items.first().map { it.id })
         assertEquals(listOf("Pão"), shopping.items.first().map { it.name })
 
         // "Anular": o id devolvido pelo add serve para tirar logo o produto da lista.
@@ -104,6 +104,17 @@ class RepositoryTest {
         shopping.deleteById(id)
         assertEquals(listOf("Pão"), shopping.items.first().map { it.name })
         assertEquals(null, shopping.add("   "))
+    }
+
+    @Test
+    fun `limpar comprados so apaga os riscados que estao no ecra`() = runBlocking {
+        val shopping = ShoppingRepository(db)
+        shopping.add("Leite"); shopping.add("Ovos"); shopping.add("Pão")
+        shopping.items.first().filter { it.name != "Pão" }.forEach { shopping.toggle(it) } // risca o Leite e os Ovos
+        // No ecrã estão só o Leite e o Pão (ex.: a pesquisa escondeu os Ovos).
+        shopping.clearChecked(shopping.items.first().filter { it.name in setOf("Leite", "Pão") }.map { it.id })
+        // O Leite foi apagado. Os Ovos estavam escondidos e o Pão não estava riscado: ficam os dois.
+        assertEquals(listOf("Pão", "Ovos"), shopping.items.first().map { it.name })
     }
 
     @Test

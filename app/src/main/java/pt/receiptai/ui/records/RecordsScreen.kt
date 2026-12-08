@@ -21,21 +21,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -65,6 +59,7 @@ import pt.receiptai.ui.components.Dates
 import pt.receiptai.ui.components.EmptyState
 import pt.receiptai.ui.components.ScreenPadding
 import pt.receiptai.ui.components.ScreenTitle
+import pt.receiptai.ui.components.SearchField
 import pt.receiptai.ui.components.appViewModel
 import pt.receiptai.ui.theme.EaseOutStrong
 
@@ -120,30 +115,13 @@ fun RecordsScreen(
                 pluralStringResource(R.plurals.purchases_saved, state.totalReceipts, state.totalReceipts),
             )
         }
-        item {
-            OutlinedTextField(
-                value = state.query,
-                onValueChange = onQuery,
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text(stringResource(R.string.records_search)) },
-                leadingIcon = { Icon(Icons.Outlined.Search, null) },
-                trailingIcon = {
-                    if (state.query.isNotEmpty()) IconButton(onClick = { onQuery("") }) { Icon(Icons.Outlined.Close, stringResource(R.string.clear)) }
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                ),
-            )
-        }
+        item { SearchField(state.query, onQuery, stringResource(R.string.records_search)) }
 
         if (state.groups.isEmpty() && !state.loading) {
             item {
                 EmptyState(
                     Icons.AutoMirrored.Outlined.ReceiptLong,
-                    stringResource(if (state.query.isBlank()) R.string.records_empty_title else R.string.records_no_results),
+                    stringResource(if (state.query.isBlank()) R.string.records_empty_title else R.string.search_no_results),
                     stringResource(if (state.query.isBlank()) R.string.records_empty_message else R.string.records_no_results_message),
                 )
             }
